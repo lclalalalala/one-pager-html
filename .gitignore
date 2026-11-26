@@ -23,6 +23,9 @@ __pycache__/
 .firecrawl/
 *.log
 
+# Preview outputs (per-iteration build artifacts, not tracked)
+preview/
+
 # Test artifacts (keep test inputs tracked)
 test/output/
 test/**/dist/
