@@ -9,6 +9,13 @@
 - `test/` — 测试相关：测试用例、测试输入素材、验证脚本与产出。
 - 项目根目录 — skill 开发场地，只放与 skill 本身无关的工具脚本和素材，不要把开发工具混入 `dev/` 或 `release/` 的 skill 目录内。
 
+## 发布与安装
+
+- 发布：`./scripts/publish.sh <skill-name>` 或 `./scripts/publish.sh --all`，将 `dev/` 中的 skill 校验后同步到 `release/`（rsync --delete，排除 node_modules 等杂物）。
+- 校验规则：必须有 `SKILL.md`，frontmatter 的 `name` 与目录名一致、`description` 非空，且未标记 `metadata.internal: true`。
+- 安装：仓库根的 `skills.sh.json` 已把 `./release` 声明为 skills CLI 的发现路径，用户可通过 `npx skills add <owner>/one-pager-html --skill <name>` 安装。
+- `release/` 内容由脚本生成，不要手工编辑；改动一律在 `dev/` 中做再重新发布。
+
 ## 约定
 
 - skill 目录内容应保持自包含：只包含 skill 运行所需的 `SKILL.md`、脚本、模板与参考资料。
