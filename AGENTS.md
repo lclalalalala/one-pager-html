@@ -22,7 +22,7 @@
 - skill 目录内容应保持自包含：只包含 skill 运行所需的 `SKILL.md`、脚本、模板与参考资料。
 - 修改 skill 时优先在 `dev/` 中迭代，验证通过后再同步到 `release/`。
 - 测试产出（渲染结果、截图等）放在 `test/` 下，不污染 skill 目录。
-- 供人工预览的产出物（如重构后的 one-pager html、截图）放在 `preview/` 下，按 `<skill-name>/<日期>-<描述>/` 命名，例如 `preview/one-pager-html/2026-11-26-v3-uat/`。
+- 供人工预览的产出物（如重构后的 one-pager html、截图）放在 `preview/` 下，按 `<skill-name>/<日期>-<描述>/` 命名，例如 `preview/one-pager-html/2026-11-26-demo/`。
 - Git 提交遵循 Conventional Commits，一个 commit 只做一件事。
 
 ## 环境
