@@ -92,8 +92,23 @@ python3 scripts/validate.py <file.html>   # or: uv run --no-project python scrip
 
 Checks: zero external references, source block present and intact, every non-appendix text
 section covered by a visual section (and vice versa), appendix wiring, viewport meta, file
-size. Fix every ERROR before delivering. Then view the page at 375 px and desktop width:
-no horizontal scroll, body text ≥16 px, tap targets ≥44 px.
+size. Fix every ERROR before delivering. View the page at desktop width for visual issues;
+do not open a mobile viewport during content or visual iteration.
+
+### Step 5 — Offer mobile adaptation once the content is final
+
+When you judge that content adjustments are complete and the desktop page is ready to hand
+off, ask the user whether they want mobile adaptation before doing any mobile-specific work.
+Treat this as a separate optional phase, not part of every edit or validation pass.
+
+During iterative edits, do not resize to a phone viewport, take mobile screenshots, or tune
+mobile styles. An explicit mobile request is the only exception: handle it immediately.
+
+If the user accepts, view the final page at 375 px and fix mobile-specific issues: no
+horizontal page scroll, body text ≥16 px, tap targets ≥44 px. Check that charts, tables,
+appendices, dialogs, and long headings remain usable. Re-check desktop after changing shared
+styles, and re-run the validator. If the user declines, deliver the desktop version without
+opening a phone viewport or asking again after unrelated edits.
 
 ## Editing an existing one-pager
 
@@ -102,6 +117,8 @@ Always in this order — it prevents text/visual drift:
 1. Edit the Markdown in `#onepager-source` first.
 2. Sync the affected visual sections / appendices.
 3. Re-run the validator.
+4. Only when content adjustments are complete, offer the optional mobile-adaptation step
+   above. Do not repeat mobile visual checks after each content update.
 
 To extract the text for review or forwarding:
 
