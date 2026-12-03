@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "scripts": {
+    "build:markdown-renderer": "node scripts/build_markdown_renderer.mjs",
+    "test:markdown-dialog": "node scripts/check_markdown_dialog.mjs"
+  },
+  "devDependencies": {
+    "chrome-remote-interface": "^0.33.3",
+    "dompurify": "3.3.1",
+    "esbuild": "0.27.2",
+    "marked": "17.0.1"
+  }
+}
