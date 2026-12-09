@@ -13,18 +13,34 @@ The file works offline with zero external requests, so it survives being passed 
 ## Install
 
 ```sh
-npx skills add <owner>/one-pager-html --skill one-pager-html
+npx skills add lclalalalala/one-pager-html --skill one-pager-html
 ```
 
 Then ask your agent for a one-pager on any topic.
 
 ## What the skill provides
 
-- `assets/template.html` — a starter skeleton with responsive layout primitives, neutral design tokens, a plain-text viewer dialog, and appendix wiring. Every part is replaceable.
+- `assets/template.html` — a starter skeleton with responsive layout primitives, neutral design tokens, an editable plain-text dialog with live Markdown preview, and appendix wiring. Every part is replaceable.
 - `scripts/validate.py` — checks self-containment, text/visual section coverage, appendix wiring, and file size.
+
+## Editing a generated page
+
+Open the `纯文本` button, then `编辑原文` to change the embedded Markdown directly. Edits write back to the text layer live and re-render the preview. `保存 HTML` writes the file back through the browser's save picker, so choose the original file to overwrite it; browsers without the File System Access API fall back to downloading a copy. Visual sections are a manual projection and do not re-sync automatically.
 
 ## Layout
 
 | Dir | Purpose |
 | --- | --- |
+| `dev/` | Skill under development |
 | `release/` | Published skill, installable via `npx skills` |
+| `scripts/` | Publish, renderer build, and browser test helpers |
+| `test/` | Workflow tests and eval fixtures |
+| `preview/` | Local preview artifacts, not tracked |
+
+## Development
+
+```sh
+./scripts/publish.sh --all
+npm run test:markdown-dialog
+uv run --no-project python test/test_skill_workflow.py
+```
