@@ -160,17 +160,25 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
   overflow: auto;
   max-block-size: 60vh;
 }
-#plain-text-pre {
+#plain-text-editor {
+  inline-size: 100%;
+  min-block-size: 40vh;
+  max-block-size: 60vh;
+  resize: vertical;
   font-family: var(--font-mono);
   font-size: .875rem;
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
   background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   padding: 1em;
   margin: 0;
 }
+#plain-text-status { margin: .5em 0 0; font-size: .875rem; color: var(--color-muted); }
+#plain-text-status[data-state="error"] { color: #b91c1c; }
 .markdown-body { line-height: 1.7; }
 .markdown-body > :first-child { margin-block-start: 0; }
 .markdown-body > :last-child { margin-block-end: 0; }
@@ -210,7 +218,7 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
   border-radius: var(--radius);
   cursor: pointer;
 }
-.dialog-actions { display: flex; gap: .75rem; justify-content: flex-end; }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; }
 .dialog-actions button {
   min-height: 44px;
   padding: .5em 1.2em;
@@ -284,13 +292,16 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
 <dialog id="plain-text-dialog" aria-labelledby="plain-text-title" closedby="any">
   <div class="dialog-header">
     <h2 id="plain-text-title">文本 One-Pager</h2>
-    <button type="button" id="plain-text-toggle" aria-pressed="false">查看原文</button>
+    <button type="button" id="plain-text-toggle" aria-pressed="false">编辑原文</button>
   </div>
   <div id="markdown-content">
     <div id="markdown-rendered" class="markdown-body"></div>
-    <pre id="plain-text-pre" hidden></pre>
+    <textarea id="plain-text-editor" hidden spellcheck="false" aria-label="Markdown 原文"></textarea>
+    <p id="plain-text-status" hidden role="status" aria-live="polite">修改会实时写入文本层；视觉区块需手动同步，下载 HTML 才能保存到文件。</p>
   </div>
   <div class="dialog-actions">
+    <button type="button" id="plain-text-reset">还原修改</button>
+    <button type="button" id="plain-text-download">下载 HTML</button>
     <button type="button" id="plain-text-copy" class="primary">复制全文</button>
     <form method="dialog"><button>关闭</button></form>
   </div>
@@ -302,30 +313,83 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
 
 /* MARKDOWN_RENDERER_END */
 (function () {
-  var source = document.getElementById('onepager-source').textContent.trim();
+  var sourceEl = document.getElementById('onepager-source');
   var dialog = document.getElementById('plain-text-dialog');
   var openBtn = document.getElementById('plain-text-btn');
   var rendered = document.getElementById('markdown-rendered');
-  var pre = document.getElementById('plain-text-pre');
+  var editor = document.getElementById('plain-text-editor');
+  var status = document.getElementById('plain-text-status');
   var toggleBtn = document.getElementById('plain-text-toggle');
+  var resetBtn = document.getElementById('plain-text-reset');
+  var downloadBtn = document.getElementById('plain-text-download');
   var copyBtn = document.getElementById('plain-text-copy');
 
-  var markdownHtml = window.OnePagerMarkdown.render(source, {
-    hooks: {
-      postprocess: function (html) {
-        return html.replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ');
+  var currentSource = sourceEl.textContent.trim();
+  var snapshot = currentSource;
+  var defaultStatus = '修改会实时写入文本层；视觉区块需手动同步，下载 HTML 才能保存到文件。';
+
+  function setStatus(message, state) {
+    var text = message || defaultStatus;
+    if (status.textContent !== text) status.textContent = text;
+    status.dataset.state = state || '';
+  }
+
+  function renderMarkdown() {
+    rendered.innerHTML = window.OnePagerMarkdown.render(currentSource, {
+      hooks: {
+        postprocess: function (html) {
+          return html.replace(/<a /g, '<a target="_blank" rel="noopener noreferrer" ');
+        }
       }
+    });
+  }
+
+  function applySource(value) {
+    var next = value.trim();
+    if (/<\/script/i.test(next)) {
+      setStatus('文本不能包含 </script，会破坏 HTML 结构。', 'error');
+      return false;
     }
-  });
-  rendered.innerHTML = markdownHtml;
-  pre.textContent = source;
+    currentSource = next;
+    sourceEl.textContent = '\n' + next + '\n';
+    renderMarkdown();
+    return true;
+  }
+
+  function applyEditorIfNeeded() {
+    if (editor.hidden) return true;
+    if (applySource(editor.value)) return true;
+    editor.focus();
+    return false;
+  }
+
+  renderMarkdown();
 
   toggleBtn.addEventListener('click', function () {
-    var showSource = pre.hidden;
-    pre.hidden = !showSource;
-    rendered.hidden = showSource;
-    toggleBtn.textContent = showSource ? '阅读渲染' : '查看原文';
-    toggleBtn.setAttribute('aria-pressed', String(showSource));
+    var showEditor = editor.hidden;
+    if (!showEditor && !applyEditorIfNeeded()) return;
+    if (showEditor) {
+      snapshot = currentSource;
+      editor.value = currentSource;
+      setStatus('');
+    }
+    editor.hidden = !showEditor;
+    rendered.hidden = showEditor;
+    status.hidden = !showEditor;
+    toggleBtn.textContent = showEditor ? '阅读渲染' : '编辑原文';
+    toggleBtn.setAttribute('aria-pressed', String(showEditor));
+    if (showEditor) editor.focus();
+  });
+
+  editor.addEventListener('input', function () {
+    if (applySource(editor.value)) setStatus('已修改 · 视觉区块尚未同步 · 下载 HTML 保存', '');
+  });
+
+  resetBtn.addEventListener('click', function () {
+    editor.value = snapshot;
+    applySource(editor.value);
+    setStatus('已还原到进入编辑前的文本。');
+    editor.focus();
   });
 
   if (!('commandForElement' in HTMLButtonElement.prototype)) {
@@ -342,16 +406,17 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
   }
 
   copyBtn.addEventListener('click', function () {
+    if (!applyEditorIfNeeded()) return;
     var done = function () {
       copyBtn.textContent = '已复制 ✓';
       setTimeout(function () { copyBtn.textContent = '复制全文'; }, 1500);
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(source).then(done, function () { fallback(); });
+      navigator.clipboard.writeText(currentSource).then(done, function () { fallback(); });
     } else { fallback(); }
     function fallback() {
       var textarea = document.createElement('textarea');
-      textarea.value = source;
+      textarea.value = currentSource;
       textarea.style.position = 'fixed';
       textarea.style.opacity = '0';
       dialog.appendChild(textarea);
@@ -359,6 +424,29 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
       try { document.execCommand('copy'); done(); } catch (e) { /* 复制失败时仍可查看原文手动复制 */ }
       textarea.remove();
     }
+  });
+
+  downloadBtn.addEventListener('click', function () {
+    if (!applyEditorIfNeeded()) return;
+    var match = currentSource.match(/^#\s+(.+)$/m);
+    var name = match ? match[1].trim() : 'one-pager';
+    name = name.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) || 'one-pager';
+    editor.hidden = true;
+    rendered.hidden = false;
+    status.hidden = true;
+    setStatus('');
+    toggleBtn.textContent = '编辑原文';
+    toggleBtn.setAttribute('aria-pressed', 'false');
+    if (dialog.open) dialog.close();
+    var blob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], {
+      type: 'text/html;charset=utf-8'
+    });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name + '.html';
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   });
 })();
 </script>

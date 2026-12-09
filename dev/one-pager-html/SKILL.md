@@ -52,8 +52,10 @@ text always leads.
 
 Copy `assets/template.html` to start. It provides the skeleton, responsive layout primitives,
 neutral design tokens, the text dialog, and appendix wiring — every part is replaceable. The
-dialog renders Markdown for reading, with a source-view toggle; copying always copies the raw
-Markdown. Its bundled renderer is self-contained and requires no network access.
+dialog renders Markdown for reading, with an editable source view; edits write back to the
+text layer live and re-render the preview. Copying always copies the current raw Markdown, and
+「下载 HTML」 saves the edited file. Visual sections do not re-sync automatically — update them
+to match. Its bundled renderer is self-contained and requires no network access.
 
 ### Step 1 — Fix the text (do not touch visuals yet)
 
@@ -128,8 +130,9 @@ To extract the text for review or forwarding:
 sed -n '/id="onepager-source"/,/<\/script>/p' file.html | sed '1d;$d'
 ```
 
-The page also has a corner button opening a dialog with rendered Markdown, a raw-source toggle,
-and a copy button. The source block itself is never changed by the renderer.
+The page also has a corner button opening a dialog with rendered Markdown, an editable
+source view, copy, and download actions. Editing in the dialog updates the text block live;
+download the HTML to keep the changes. The renderer never changes the source block on its own.
 
 ## Extension protocol (for creators and other skills)
 
