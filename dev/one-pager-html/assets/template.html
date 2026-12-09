@@ -297,11 +297,11 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
   <div id="markdown-content">
     <div id="markdown-rendered" class="markdown-body"></div>
     <textarea id="plain-text-editor" hidden spellcheck="false" aria-label="Markdown 原文"></textarea>
-    <p id="plain-text-status" hidden role="status" aria-live="polite">修改会实时写入文本层；视觉区块需手动同步，下载 HTML 才能保存到文件。</p>
+    <p id="plain-text-status" hidden role="status" aria-live="polite">修改会实时写入文本层；视觉区块需手动同步，保存 HTML 才能落到文件。</p>
   </div>
   <div class="dialog-actions">
     <button type="button" id="plain-text-reset">还原修改</button>
-    <button type="button" id="plain-text-download">下载 HTML</button>
+    <button type="button" id="plain-text-save">保存 HTML</button>
     <button type="button" id="plain-text-copy" class="primary">复制全文</button>
     <form method="dialog"><button>关闭</button></form>
   </div>
@@ -321,12 +321,13 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
   var status = document.getElementById('plain-text-status');
   var toggleBtn = document.getElementById('plain-text-toggle');
   var resetBtn = document.getElementById('plain-text-reset');
-  var downloadBtn = document.getElementById('plain-text-download');
+  var saveBtn = document.getElementById('plain-text-save');
   var copyBtn = document.getElementById('plain-text-copy');
 
   var currentSource = sourceEl.textContent.trim();
   var snapshot = currentSource;
-  var defaultStatus = '修改会实时写入文本层；视觉区块需手动同步，下载 HTML 才能保存到文件。';
+  var fileHandle = null;
+  var defaultStatus = '修改会实时写入文本层；视觉区块需手动同步，保存 HTML 才能落到文件。';
 
   function setStatus(message, state) {
     var text = message || defaultStatus;
@@ -363,7 +364,57 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
     return false;
   }
 
+  function canSaveDirectly() {
+    return typeof window.showSaveFilePicker === 'function';
+  }
+
+  function saveLabel() {
+    return canSaveDirectly() ? '保存 HTML' : '下载 HTML';
+  }
+
+  function flashSaveButton(text) {
+    saveBtn.textContent = text;
+    setTimeout(function () { saveBtn.textContent = saveLabel(); }, 1500);
+  }
+
+  function serializeDocument() {
+    var root = document.documentElement.cloneNode(true);
+    var cloneDialog = root.querySelector('#plain-text-dialog');
+    if (cloneDialog) cloneDialog.removeAttribute('open');
+    var cloneEditor = root.querySelector('#plain-text-editor');
+    if (cloneEditor) {
+      cloneEditor.setAttribute('hidden', '');
+      cloneEditor.textContent = '';
+    }
+    var cloneRendered = root.querySelector('#markdown-rendered');
+    if (cloneRendered) cloneRendered.removeAttribute('hidden');
+    var cloneStatus = root.querySelector('#plain-text-status');
+    if (cloneStatus) cloneStatus.setAttribute('hidden', '');
+    var cloneToggle = root.querySelector('#plain-text-toggle');
+    if (cloneToggle) {
+      cloneToggle.textContent = '编辑原文';
+      cloneToggle.setAttribute('aria-pressed', 'false');
+    }
+    var cloneSave = root.querySelector('#plain-text-save');
+    if (cloneSave) cloneSave.textContent = '保存 HTML';
+    var cloneCopy = root.querySelector('#plain-text-copy');
+    if (cloneCopy) cloneCopy.textContent = '复制全文';
+    return '<!DOCTYPE html>\n' + root.outerHTML;
+  }
+
+  function downloadHtml(html, name) {
+    var blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name + '.html';
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    flashSaveButton('已下载 ✓');
+  }
+
   renderMarkdown();
+  saveBtn.textContent = saveLabel();
 
   toggleBtn.addEventListener('click', function () {
     var showEditor = editor.hidden;
@@ -382,7 +433,7 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
   });
 
   editor.addEventListener('input', function () {
-    if (applySource(editor.value)) setStatus('已修改 · 视觉区块尚未同步 · 下载 HTML 保存', '');
+    if (applySource(editor.value)) setStatus('已修改 · 视觉区块尚未同步 · 保存 HTML', '');
   });
 
   resetBtn.addEventListener('click', function () {
@@ -426,27 +477,43 @@ dialog#plain-text-dialog::backdrop { background: rgb(0 0 0 / .4); overscroll-beh
     }
   });
 
-  downloadBtn.addEventListener('click', function () {
+  saveBtn.addEventListener('click', function () {
     if (!applyEditorIfNeeded()) return;
     var match = currentSource.match(/^#\s+(.+)$/m);
     var name = match ? match[1].trim() : 'one-pager';
     name = name.replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) || 'one-pager';
-    editor.hidden = true;
-    rendered.hidden = false;
-    status.hidden = true;
-    setStatus('');
-    toggleBtn.textContent = '编辑原文';
-    toggleBtn.setAttribute('aria-pressed', 'false');
-    if (dialog.open) dialog.close();
-    var blob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], {
-      type: 'text/html;charset=utf-8'
+    if (!canSaveDirectly()) {
+      downloadHtml(serializeDocument(), name);
+      return;
+    }
+    var picker;
+    try {
+      picker = fileHandle
+        ? Promise.resolve(fileHandle)
+        : window.showSaveFilePicker({
+            id: 'one-pager-html',
+            suggestedName: name + '.html',
+            types: [{ description: 'HTML', accept: { 'text/html': ['.html', '.htm'] } }]
+          });
+    } catch (error) {
+      downloadHtml(serializeDocument(), name);
+      return;
+    }
+    picker.then(function (handle) {
+      fileHandle = handle;
+      return handle.createWritable().then(function (writable) {
+        return writable.write(serializeDocument()).then(function () {
+          return writable.close();
+        });
+      }).then(function () {
+        flashSaveButton('已保存 ✓');
+        setStatus('已保存到 ' + handle.name, '');
+      });
+    }).catch(function (error) {
+      if (error && error.name === 'AbortError') return;
+      setStatus('保存失败：' + (error && error.message ? error.message : '浏览器拒绝写入'), 'error');
+      flashSaveButton('保存失败');
     });
-    var url = URL.createObjectURL(blob);
-    var link = document.createElement('a');
-    link.href = url;
-    link.download = name + '.html';
-    link.click();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   });
 })();
 </script>

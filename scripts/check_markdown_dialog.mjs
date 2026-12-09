@@ -48,7 +48,6 @@ try {
   await new Promise((resolve) => client.Page.loadEventFired(resolve));
   const { result } = await client.Runtime.evaluate({
     expression: `(() => {
-      const dialog = document.getElementById('plain-text-dialog');
       const rendered = document.getElementById('markdown-rendered');
       const editor = document.getElementById('plain-text-editor');
       const status = document.getElementById('plain-text-status');
@@ -96,33 +95,69 @@ try {
   assert.equal(state.renderedRestored, true);
   assert.equal(state.source, editedSource.trim());
 
-  const download = await client.Runtime.evaluate({
+  const save = await client.Runtime.evaluate({
     expression: `(async () => {
-      const button = document.getElementById('plain-text-download');
-      let blob = null;
-      let filename = '';
-      const originalCreate = URL.createObjectURL;
-      const originalClick = HTMLAnchorElement.prototype.click;
-      URL.createObjectURL = function (value) { blob = value; return 'blob:test'; };
-      HTMLAnchorElement.prototype.click = function () { filename = this.download; };
-      button.click();
-      URL.createObjectURL = originalCreate;
-      HTMLAnchorElement.prototype.click = originalClick;
-      const html = await blob.text();
+      let savedHtml = '';
+      let pickerOptions = null;
+      Object.defineProperty(window, 'showSaveFilePicker', {
+        configurable: true,
+        value: function (options) {
+          pickerOptions = options;
+          return Promise.resolve({
+            name: options.suggestedName,
+            createWritable: function () {
+              return Promise.resolve({
+                write: function (html) { savedHtml = html; return Promise.resolve(); },
+                close: function () { return Promise.resolve(); }
+              });
+            }
+          });
+        }
+      });
+      document.getElementById('plain-text-dialog').showModal();
+      document.getElementById('plain-text-save').click();
+      await new Promise(function (resolve) { setTimeout(resolve, 100); });
       return JSON.stringify({
-        filename,
-        includesEdit: html.includes('修改后的'),
-        dialogOpen: /<dialog[^>]*id="plain-text-dialog"[^>]*\\sopen[\\s>]/.test(html)
+        suggestedName: pickerOptions && pickerOptions.suggestedName,
+        includesEdit: savedHtml.includes('修改后的'),
+        includesEditedSource: savedHtml.includes('| 收入 | 200 |'),
+        editorHidden: /id="plain-text-editor"[^>]*\\shidden/.test(savedHtml),
+        dialogOpenAttr: /<dialog[^>]*id="plain-text-dialog"[^>]*\\sopen[\\s>]/.test(savedHtml),
+        editorStillOpen: document.getElementById('plain-text-dialog').open,
+        label: document.getElementById('plain-text-save').textContent
       });
     })()`,
     awaitPromise: true,
     returnByValue: true,
   });
-  const downloadState = JSON.parse(download.result.value);
-  assert.match(downloadState.filename, /阅读标题\.html$/);
-  assert.equal(downloadState.includesEdit, true);
-  assert.equal(downloadState.dialogOpen, false);
-  console.log("PASS: Markdown rendering, inline editing, validation, re-render, and HTML download");
+  const saveState = JSON.parse(save.result.value);
+  assert.equal(saveState.suggestedName, "阅读标题.html");
+  assert.equal(saveState.includesEdit, true);
+  assert.equal(saveState.includesEditedSource, true);
+  assert.equal(saveState.editorHidden, true);
+  assert.equal(saveState.dialogOpenAttr, false);
+  assert.equal(saveState.editorStillOpen, true);
+  assert.match(saveState.label, /已保存/);
+
+  const fallback = await client.Runtime.evaluate({
+    expression: `(() => {
+      Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: undefined });
+      let filename = '';
+      const originalCreate = URL.createObjectURL;
+      const originalClick = HTMLAnchorElement.prototype.click;
+      URL.createObjectURL = function () { return 'blob:test'; };
+      HTMLAnchorElement.prototype.click = function () { filename = this.download; };
+      document.getElementById('plain-text-save').click();
+      URL.createObjectURL = originalCreate;
+      HTMLAnchorElement.prototype.click = originalClick;
+      return JSON.stringify({ filename, label: document.getElementById('plain-text-save').textContent });
+    })()`,
+    returnByValue: true,
+  });
+  const fallbackState = JSON.parse(fallback.result.value);
+  assert.equal(fallbackState.filename, "阅读标题.html");
+  assert.match(fallbackState.label, /已下载/);
+  console.log("PASS: Markdown rendering, inline editing, validation, re-render, and HTML save/download");
 } finally {
   await client.close();
 }

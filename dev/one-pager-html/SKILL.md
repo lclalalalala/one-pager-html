@@ -53,9 +53,11 @@ text always leads.
 Copy `assets/template.html` to start. It provides the skeleton, responsive layout primitives,
 neutral design tokens, the text dialog, and appendix wiring — every part is replaceable. The
 dialog renders Markdown for reading, with an editable source view; edits write back to the
-text layer live and re-render the preview. Copying always copies the current raw Markdown, and
-「下载 HTML」 saves the edited file. Visual sections do not re-sync automatically — update them
-to match. Its bundled renderer is self-contained and requires no network access.
+text layer live and re-render the preview. Copying always copies the current raw Markdown.
+「保存 HTML」 writes the edited file back through the browser's file picker (overwrite the
+original to keep the same path); browsers without that API fall back to a download. Visual
+sections do not re-sync automatically — update them to match. Its bundled renderer is
+self-contained and requires no network access.
 
 ### Step 1 — Fix the text (do not touch visuals yet)
 
@@ -131,8 +133,8 @@ sed -n '/id="onepager-source"/,/<\/script>/p' file.html | sed '1d;$d'
 ```
 
 The page also has a corner button opening a dialog with rendered Markdown, an editable
-source view, copy, and download actions. Editing in the dialog updates the text block live;
-download the HTML to keep the changes. The renderer never changes the source block on its own.
+source view, copy, and save actions. Editing in the dialog updates the text block live; save
+the HTML to keep the changes on disk. The renderer never changes the source block on its own.
 
 ## Extension protocol (for creators and other skills)
 
